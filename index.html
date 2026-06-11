@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>iStay Universal | 180天智能排期表</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #1d1d1f;
+      --muted: #6e6e73;
+      --line: rgba(0, 0, 0, .08);
+      --panel: rgba(255, 255, 255, .78);
+      --blue: #0071e3;
+      --green: #248a3d;
+      --red: #d70015;
+      --amber: #b26a00;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--ink);
+      background: radial-gradient(circle at 16% 0%, rgba(0, 113, 227, .08), transparent 28rem), linear-gradient(180deg, #f5f5f7 0%, #fbfbfd 52%, #f5f5f7 100%);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Microsoft YaHei", sans-serif;
+      letter-spacing: 0;
+    }
+    [v-cloak] { display: none; }
+    .shell { width: min(1180px, calc(100% - 32px)); margin: 24px auto; }
+    .frosted { background: var(--panel); border: 1px solid rgba(255,255,255,.7); box-shadow: 0 18px 50px rgba(0,0,0,.08); backdrop-filter: blur(22px); }
+    .metric { min-height: 108px; border: 1px solid var(--line); background: rgba(255,255,255,.72); }
+    .btn { min-height: 40px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 0 16px; font-size: 14px; font-weight: 600; transition: transform .18s ease, background-color .18s ease, border-color .18s ease, opacity .18s ease; white-space: nowrap; }
+    .btn:active { transform: scale(.98); }
+    .btn-primary { background: var(--blue); color: #fff; }
+    .btn-primary:hover { background: #0077ed; }
+    .btn-secondary { color: var(--ink); background: rgba(255,255,255,.72); border: 1px solid var(--line); }
+    .btn-secondary:hover { background: #fff; border-color: rgba(0,0,0,.14); }
+    .field { width: 100%; min-height: 36px; border-radius: 10px; border: 1px solid transparent; background: transparent; padding: 6px 10px; font-size: 14px; outline: none; transition: background-color .18s ease, border-color .18s ease, box-shadow .18s ease; }
+    .field:hover { background: rgba(0,0,0,.025); border-color: rgba(0,0,0,.08); }
+    .field:focus { background: #fff; border-color: rgba(0,113,227,.42); box-shadow: 0 0 0 4px rgba(0,113,227,.12); }
+    table { border-spacing: 0; }
+    thead th { position: sticky; top: 0; z-index: 1; background: rgba(250,250,252,.95); backdrop-filter: blur(16px); }
+    tbody tr { transition: background-color .16s ease; }
+    tbody tr:hover { background: rgba(0,113,227,.035); }
+    @media (max-width: 760px) { .shell { width: min(100% - 20px, 1180px); margin: 10px auto; } .btn { width: 100%; } }
+  </style>
+</head>
+<body>
+  <main id="app" v-cloak class="shell">
+    <section class="frosted rounded-[28px] overflow-hidden">
+      <header class="px-5 py-5 md:px-8 md:py-7 border-b border-black/5">
+        <div class="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+          <div>
+            <p class="text-sm font-semibold text-[#0071e3]">iStay Universal</p>
+            <h1 class="mt-2 text-[28px] leading-tight md:text-[40px] font-semibold tracking-normal">大阪新法民泊 180天智能排期表</h1>
+            <p class="mt-2 text-sm md:text-base text-[#6e6e73]">围绕年度 180 天上限，快速完成排期与合规校验。</p>
+          </div>
+          <div class="rounded-2xl border border-black/5 bg-white/60 px-4 py-3 text-sm">
+            <p class="text-[#6e6e73]">法定年度周期</p>
+            <p class="mt-1 font-mono font-semibold">2026-04-01 12:00 - 2027-03-31 12:00</p>
+            <p class="mt-1 text-xs text-[#86868b]">本表首个开放日：2026-06-19</p>
+          </div>
+        </div>
+      </header>
+
+      <section class="grid gap-3 px-5 py-5 md:grid-cols-2 lg:grid-cols-4 md:px-8 border-b border-black/5">
+        <article class="metric rounded-2xl p-5"><div class="flex items-start justify-between gap-4"><div><p class="text-sm font-medium text-[#6e6e73]">固定开放天数</p><p class="mt-3 text-4xl font-semibold tabular-nums">{{ DAY_LIMIT }}<span class="ml-1 text-base font-medium text-[#86868b]">天</span></p></div></div></article>
+        <article class="metric rounded-2xl p-5"><div class="flex items-start justify-between gap-4"><div><p class="text-sm font-medium text-[#6e6e73]">计划排期</p><p class="mt-3 text-4xl font-semibold tabular-nums">{{ totalDays }}<span class="ml-1 text-base font-medium text-[#86868b]">天</span></p></div></div></article>
+        <article class="metric rounded-2xl p-5"><div class="flex items-start justify-between gap-4"><div><p class="text-sm font-medium text-[#6e6e73]">已入住天数</p><p class="mt-3 text-4xl font-semibold tabular-nums" :style="{ color: bookedDays > DAY_LIMIT ? 'var(--red)' : 'var(--green)' }">{{ bookedDays }}<span class="ml-1 text-base font-medium text-[#86868b]">天</span></p></div></div></article>
+        <article class="metric rounded-2xl p-5"><div class="flex items-start justify-between gap-4"><div><p class="text-sm font-medium text-[#6e6e73]">可补排天数</p><p class="mt-3 text-4xl font-semibold tabular-nums" :style="{ color: remainingDays < 0 ? 'var(--red)' : 'var(--blue)' }">{{ remainingDays }}<span class="ml-1 text-base font-medium text-[#86868b]">天</span></p></div></div></article>
+      </section>
+
+      <section class="flex flex-col gap-3 px-5 py-4 md:flex-row md:items-center md:justify-between md:px-8 border-b border-black/5">
+        <div class="flex flex-col gap-2 sm:flex-row">
+          <button class="btn btn-primary" @click="addPlanRow">新增计划</button>
+          <button class="btn btn-secondary" @click="addStayRow">新增入住</button>
+          <button class="btn btn-secondary" @click="resetToDefault">重置默认</button>
+        </div>
+        <p class="text-sm text-[#6e6e73]">计划表管开放窗口，实际入住表用于保健所汇报和 180 天额度核算。</p>
+      </section>
+
+      <section class="px-5 pt-5 md:px-8"><div class="mb-3"><h2 class="text-lg font-semibold">计划开放表</h2><p class="mt-1 text-sm text-[#6e6e73]">记录预计开放的窗口，用来规划旺季和周末。</p></div></section>
+      <section class="overflow-x-auto border-b border-black/5">
+        <table class="w-full min-w-[980px] text-left">
+          <thead><tr class="border-b border-black/5 text-xs font-semibold text-[#6e6e73]"><th class="w-16 px-5 py-3 text-center">序号</th><th class="w-44 px-3 py-3">入住日期</th><th class="w-44 px-3 py-3">退房日期</th><th class="w-28 px-4 py-3 text-center">夜数</th><th class="w-36 px-4 py-3 text-center">状态</th><th class="px-3 py-3">说明</th><th class="w-32 px-4 py-3 text-center">计划剩余</th><th class="w-20 px-4 py-3 text-center">操作</th></tr></thead>
+          <tbody>
+            <template v-for="(item, index) in schedule" :key="item.id">
+              <tr class="border-b border-black/5" :class="item.error ? 'bg-red-50/70' : ''">
+                <td class="px-5 py-2 text-center text-sm tabular-nums text-[#86868b]">{{ index + 1 }}</td>
+                <td class="px-3 py-2"><input class="field font-mono tabular-nums" type="date" v-model="item.checkIn" @change="recalculateAll"></td>
+                <td class="px-3 py-2"><input class="field font-mono tabular-nums" type="date" v-model="item.checkOut" @change="recalculateAll"></td>
+                <td class="px-4 py-2 text-center text-sm font-semibold tabular-nums" :style="{ color: item.days <= 0 ? 'var(--red)' : 'var(--ink)' }">{{ item.days }} 夜</td>
+                <td class="px-4 py-2 text-center"><button class="btn btn-secondary min-h-9 px-3 text-xs" @click="togglePlan(item)">{{ planStatus(item) }} <span class="text-[#86868b]">{{ item.actualDays }}/{{ item.days }}</span></button></td>
+                <td class="px-3 py-2"><input class="field" type="text" v-model.trim="item.type" placeholder="备注"></td>
+                <td class="px-4 py-2 text-center text-sm font-semibold tabular-nums" :style="{ color: item.planBalance < 0 ? 'var(--red)' : '#6e6e73' }">{{ item.planBalance }} 天</td>
+                <td class="px-4 py-2 text-center"><button class="inline-grid h-9 w-9 place-items-center rounded-full text-[#86868b] transition hover:bg-red-50 hover:text-[#d70015]" @click="deletePlanRow(index)">删除</button></td>
+              </tr>
+              <tr v-if="item.expanded" class="border-b border-black/5 bg-white/45"><td colspan="8" class="px-5 py-4"><div class="flex flex-col gap-3"><div class="flex flex-col gap-1 md:flex-row md:items-center md:justify-between"><p class="text-sm font-semibold">候选入住日期</p><p class="text-xs text-[#86868b]">长档期按月份分组；点击日期会自动写入或撤销实际入住表。</p></div><div class="max-h-72 overflow-y-auto rounded-2xl border border-black/5 bg-white/60 p-3"><div v-for="group in candidateGroups(item)" :key="group.label" class="mb-4 last:mb-0"><p class="mb-2 text-xs font-semibold text-[#6e6e73]">{{ group.label }}</p><div class="flex flex-wrap gap-2"><button v-for="candidate in group.items" :key="candidate.key" class="rounded-full border px-3 py-2 text-xs font-semibold transition" :class="isCandidateBooked(item, candidate) ? 'border-[#248a3d]/20 bg-[#248a3d]/10 text-[#248a3d]' : 'border-black/10 bg-white text-[#1d1d1f] hover:border-[#0071e3]/30 hover:bg-[#0071e3]/10 hover:text-[#0071e3]'" @click="toggleCandidateStay(item, candidate)">{{ candidate.label }} <span class="ml-1 text-[11px] opacity-70">{{ isCandidateBooked(item, candidate) ? '已入住' : '未入住' }}</span></button></div></div></div></div></td></tr>
+            </template>
+          </tbody>
+        </table>
+      </section>
+
+      <section class="px-5 pt-5 md:px-8"><div class="mb-3"><h2 class="text-lg font-semibold">实际入住表</h2><p class="mt-1 text-sm text-[#6e6e73]">每一笔真实入住单独登记，用于两个月一次的保健所汇报。</p></div></section>
+      <section class="overflow-x-auto">
+        <table class="w-full min-w-[1080px] text-left">
+          <thead><tr class="border-b border-black/5 text-xs font-semibold text-[#6e6e73]"><th class="w-16 px-5 py-3 text-center">序号</th><th class="w-44 px-3 py-3">入住日期</th><th class="w-44 px-3 py-3">退房日期</th><th class="w-28 px-4 py-3 text-center">入住夜数</th><th class="w-36 px-4 py-3 text-center">汇报期</th><th class="w-36 px-4 py-3 text-center">计划匹配</th><th class="px-3 py-3">备注</th><th class="w-32 px-4 py-3 text-center">额度剩余</th><th class="w-20 px-4 py-3 text-center">操作</th></tr></thead>
+          <tbody>
+            <tr v-for="(stay, index) in actualStays" :key="stay.id" class="border-b border-black/5" :class="stay.error ? 'bg-red-50/70' : stay.warning ? 'bg-amber-50/70' : ''"><td class="px-5 py-2 text-center text-sm tabular-nums text-[#86868b]">{{ index + 1 }}</td><td class="px-3 py-2"><input class="field font-mono tabular-nums" type="date" v-model="stay.checkIn" @change="recalculateAll"></td><td class="px-3 py-2"><input class="field font-mono tabular-nums" type="date" v-model="stay.checkOut" @change="recalculateAll"></td><td class="px-4 py-2 text-center text-sm font-semibold tabular-nums" :style="{ color: stay.days <= 0 ? 'var(--red)' : 'var(--ink)' }">{{ stay.days }} 夜</td><td class="px-4 py-2 text-center text-sm text-[#6e6e73]">{{ stay.reportPeriod }}</td><td class="px-4 py-2 text-center text-sm font-semibold" :style="{ color: stay.warning ? 'var(--amber)' : 'var(--green)' }">{{ stay.planLabel }}</td><td class="px-3 py-2"><input class="field" type="text" v-model.trim="stay.note" placeholder="客人/平台/备注"></td><td class="px-4 py-2 text-center text-sm font-semibold tabular-nums" :style="{ color: stay.balance < 0 ? 'var(--red)' : '#6e6e73' }">{{ stay.balance }} 天</td><td class="px-4 py-2 text-center"><button class="inline-grid h-9 w-9 place-items-center rounded-full text-[#86868b] transition hover:bg-red-50 hover:text-[#d70015]" @click="deleteStayRow(index)">删除</button></td></tr>
+            <tr v-if="!actualStays.length"><td colspan="9" class="px-5 py-8 text-center text-sm text-[#86868b]">还没有实际入住记录。点击“新增入住”开始登记。</td></tr>
+          </tbody>
+        </table>
+      </section>
+      <section v-if="validationErrors.length" class="mx-5 my-5 rounded-2xl border border-red-200 bg-red-50 px-5 py-4 text-sm text-[#d70015] md:mx-8"><p class="font-semibold">需要处理 {{ validationErrors.length }} 项异常</p><ul class="mt-2 list-disc space-y-1 pl-5"><li v-for="error in validationErrors" :key="error">{{ error }}</li></ul></section>
+      <footer class="flex flex-col gap-2 px-5 py-5 text-xs text-[#6e6e73] md:flex-row md:items-center md:justify-between md:px-8"><p>本地实时计算。计划表用于开放策略；实际入住表用于保健所汇报和 180 天额度核算。</p><p v-if="toast" class="rounded-full bg-black px-3 py-1.5 text-white">{{ toast }}</p></footer>
+    </section>
+  </main>
+
+  <script>
+    const { createApp, computed, ref } = Vue;
+    const DAY_LIMIT = 180;
+    const DATE_LIMIT = { yearStart: "2026-04-01", firstOpen: "2026-06-19", end: "2027-03-31" };
+    const defaultRows = [["2026-06-19","2026-06-21","普通周末"],["2026-06-26","2026-06-28","普通周末"],["2026-07-03","2026-07-05","普通周末"],["2026-07-10","2026-07-12","普通周末"],["2026-07-17","2026-08-31","日本暑期亲子高峰 & 盂兰盆节"],["2026-09-04","2026-09-06","普通周末"],["2026-09-11","2026-09-13","普通周末"],["2026-09-18","2026-09-23","日本白银周"],["2026-09-25","2026-10-05","中国国庆+中秋黄金周"],["2026-10-09","2026-10-12","日本体育之日连休"],["2026-10-16","2026-10-18","普通周末"],["2026-10-23","2026-10-25","普通周末"],["2026-10-30","2026-11-01","普通周末"],["2026-11-06","2026-11-08","红叶季预热周末"],["2026-11-13","2026-12-02","关西赏枫超级黄金周"],["2026-12-04","2026-12-06","普通周末"],["2026-12-11","2026-12-13","普通周末"],["2026-12-18","2027-01-06","年末年始"],["2027-01-08","2027-01-11","新年成人之日连休"],["2027-01-15","2027-01-17","普通周末"],["2027-01-22","2027-01-24","普通周末"],["2027-01-29","2027-01-31","普通周末"],["2027-02-04","2027-02-14","中国春节黄金周"],["2027-02-19","2027-02-23","天皇生日连休"],["2027-02-26","2027-02-28","普通周末"],["2027-03-04","2027-03-31","日本春假 & 樱花绽放季"]];
+    const parseDateParts = (date) => { if (!date) return null; const parts = String(date).split(/\D+/).map(Number); if (parts.length < 3 || parts.some(Number.isNaN)) return null; return { year: parts[0], month: parts[1], day: parts[2] }; };
+    const formatDate = (date) => date.toISOString().slice(0, 10);
+    const toTime = (date) => { const p = parseDateParts(date); return p ? Date.UTC(p.year, p.month - 1, p.day) : NaN; };
+    const cloneDefaults = () => defaultRows.map(([checkIn, checkOut, type], index) => ({ id: crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${index}`, checkIn, checkOut, type, days: 0, actualDays: 0, planBalance: DAY_LIMIT, expanded: false, error: false }));
+    const createStay = (checkIn = "", checkOut = "", note = "", sourcePlanId = "") => ({ id: crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`, checkIn, checkOut, note, sourcePlanId, days: 0, balance: DAY_LIMIT, reportPeriod: "-", planLabel: "-", error: false, warning: false });
+    createApp({ setup() {
+      const schedule = ref(cloneDefaults()); const actualStays = ref([]); const validationErrors = ref([]); const toast = ref(""); let toastTimer = null;
+      const showToast = (message) => { toast.value = message; clearTimeout(toastTimer); toastTimer = setTimeout(() => { toast.value = ""; }, 2400); };
+      const daysBetween = (start, end) => { const diff = toTime(end) - toTime(start); return Number.isFinite(diff) && diff > 0 ? Math.round(diff / 86400000) : 0; };
+      const addDays = (date, count) => { const p = parseDateParts(date); if (!p) return ""; return formatDate(new Date(Date.UTC(p.year, p.month - 1, p.day + count))); };
+      const overlapDays = (a,b,c,d) => { const start = Math.max(toTime(a), toTime(c)); const end = Math.min(toTime(b), toTime(d)); return Number.isFinite(start) && Number.isFinite(end) && end > start ? Math.round((end - start) / 86400000) : 0; };
+      const getReportPeriod = (checkIn) => { if (!checkIn) return "-"; const date = new Date(`${checkIn}T00:00:00`); const year = date.getFullYear(); const month = date.getMonth() + 1; if (month === 12) return `${year}/12-${year + 1}/01`; if (month === 1) return `${year - 1}/12-${year}/01`; const periodStart = month % 2 === 0 ? month : month - 1; const safeStart = Math.max(periodStart, 2); return `${year}/${String(safeStart).padStart(2,"0")}-${String(safeStart + 1).padStart(2,"0")}`; };
+      const candidateItems = (plan) => Array.from({ length: Math.max(plan.days, 0) }, (_, index) => { const checkIn = addDays(plan.checkIn, index); const checkOut = addDays(plan.checkIn, index + 1); return { checkIn, checkOut, key: `${checkIn}-${checkOut}`, label: `${checkIn.slice(5)} - ${checkOut.slice(5)}` }; });
+      const candidateGroups = (plan) => { const groups = new Map(); candidateItems(plan).forEach((candidate) => { const label = candidate.checkIn.slice(0, 7); if (!groups.has(label)) groups.set(label, []); groups.get(label).push(candidate); }); return Array.from(groups, ([label, items]) => ({ label, items })); };
+      const findCandidateStayIndex = (plan, candidate) => actualStays.value.findIndex((stay) => stay.sourcePlanId === plan.id && stay.checkIn === candidate.checkIn && stay.checkOut === candidate.checkOut);
+      const isCandidateBooked = (plan, candidate) => findCandidateStayIndex(plan, candidate) !== -1;
+      const toggleCandidateStay = (plan, candidate) => { const existingIndex = findCandidateStayIndex(plan, candidate); if (existingIndex >= 0) { actualStays.value.splice(existingIndex, 1); showToast("已撤销入住"); } else { actualStays.value.push(createStay(candidate.checkIn, candidate.checkOut, plan.type, plan.id)); showToast("已加入实际入住表"); } recalculateAll(); };
+      const planStatus = (plan) => { if (plan.actualDays <= 0) return "未入住"; if (plan.actualDays >= plan.days) return "已入住"; return "部分入住"; };
+      const togglePlan = (plan) => { plan.expanded = !plan.expanded; };
+      const recalculateAll = () => { const errors = []; let actualUsed = 0; schedule.value.sort((a,b)=>toTime(a.checkIn)-toTime(b.checkIn)); actualStays.value.sort((a,b)=>toTime(a.checkIn)-toTime(b.checkIn)); schedule.value.forEach((row,index,rows)=>{ row.error=false; row.days=daysBetween(row.checkIn,row.checkOut); row.actualDays=0; if(row.checkIn&&row.checkOut&&toTime(row.checkIn)>=toTime(row.checkOut)){row.error=true; errors.push(`计划表序号 ${index + 1}：退房日期必须晚于入住日期。`);} if(row.checkIn&&toTime(row.checkIn)<toTime(DATE_LIMIT.yearStart)){row.error=true; errors.push(`计划表序号 ${index + 1}：入住日期不能早于本年度周期起点 ${DATE_LIMIT.yearStart}。`);} if(row.checkOut&&toTime(row.checkOut)>toTime(DATE_LIMIT.end)){row.error=true; errors.push(`计划表序号 ${index + 1}：退房日期不能晚于 ${DATE_LIMIT.end}。`);} const previous=rows[index-1]; if(previous?.checkOut&&row.checkIn&&toTime(row.checkIn)<toTime(previous.checkOut)){row.error=true; previous.error=true; errors.push(`计划表序号 ${index} 与序号 ${index + 1} 的日期发生重叠。`);} }); actualStays.value.forEach((stay,index,rows)=>{ stay.error=false; stay.warning=false; stay.days=daysBetween(stay.checkIn,stay.checkOut); stay.reportPeriod=getReportPeriod(stay.checkIn); if(stay.checkIn&&stay.checkOut&&toTime(stay.checkIn)>=toTime(stay.checkOut)){stay.error=true; errors.push(`实际入住表序号 ${index + 1}：退房日期必须晚于入住日期。`);} if(stay.checkIn&&toTime(stay.checkIn)<toTime(DATE_LIMIT.yearStart)){stay.error=true; errors.push(`实际入住表序号 ${index + 1}：入住日期不能早于本年度周期起点 ${DATE_LIMIT.yearStart}。`);} if(stay.checkOut&&toTime(stay.checkOut)>toTime(DATE_LIMIT.end)){stay.error=true; errors.push(`实际入住表序号 ${index + 1}：退房日期不能晚于 ${DATE_LIMIT.end}。`);} const previous=rows[index-1]; if(previous?.checkOut&&stay.checkIn&&toTime(stay.checkIn)<toTime(previous.checkOut)){stay.error=true; previous.error=true; errors.push(`实际入住表序号 ${index} 与序号 ${index + 1} 的入住日期发生重叠。`);} const savedSourcePlan=schedule.value.find((plan)=>plan.id===stay.sourcePlanId); const sourcePlan=savedSourcePlan&&candidateItems(savedSourcePlan).some((candidate)=>candidate.checkIn===stay.checkIn&&candidate.checkOut===stay.checkOut)?savedSourcePlan:null; const matchedPlans=sourcePlan?[sourcePlan]:schedule.value.filter((plan)=>overlapDays(stay.checkIn,stay.checkOut,plan.checkIn,plan.checkOut)===stay.days); if(stay.days>0&&matchedPlans.length){stay.planLabel="计划内";} else if(stay.days>0){stay.warning=true; stay.planLabel="计划外"; errors.push(`实际入住表序号 ${index + 1}：该入住没有完全落在计划开放窗口内。`);} else {stay.planLabel="-";} if(sourcePlan){sourcePlan.actualDays+=stay.days;} else {schedule.value.forEach((plan)=>{plan.actualDays+=overlapDays(stay.checkIn,stay.checkOut,plan.checkIn,plan.checkOut);});} actualUsed+=stay.days; stay.balance=DAY_LIMIT-actualUsed; }); let plannedUsed=0; schedule.value.forEach((row)=>{ plannedUsed+=row.days; row.planBalance=DAY_LIMIT-plannedUsed; }); if(actualUsed>DAY_LIMIT){errors.push(`实际入住 ${actualUsed} 天，已超出 ${DAY_LIMIT} 天限制。`);} validationErrors.value=errors; };
+      const addPlanRow = () => { const lastRow=schedule.value.at(-1); const start=new Date(`${lastRow?.checkOut||DATE_LIMIT.firstOpen}T00:00:00`); start.setDate(start.getDate()+(lastRow?.checkOut?2:0)); const end=new Date(start); end.setDate(end.getDate()+2); schedule.value.push({id:crypto.randomUUID?crypto.randomUUID():`${Date.now()}-${schedule.value.length}`,checkIn:formatDate(start),checkOut:formatDate(end),type:"自定义时段",days:0,actualDays:0,planBalance:DAY_LIMIT,expanded:false,error:false}); recalculateAll(); showToast("已新增计划"); };
+      const deletePlanRow = (index) => { schedule.value.splice(index,1); recalculateAll(); showToast("已删除"); };
+      const addStayRow = () => { const lastStay=actualStays.value.at(-1); const start=new Date(`${lastStay?.checkOut||DATE_LIMIT.firstOpen}T00:00:00`); start.setDate(start.getDate()+(lastStay?.checkOut?1:0)); const end=new Date(start); end.setDate(end.getDate()+2); actualStays.value.push(createStay(formatDate(start),formatDate(end),"")); recalculateAll(); showToast("已新增入住"); };
+      const deleteStayRow = (index) => { actualStays.value.splice(index,1); recalculateAll(); showToast("已删除"); };
+      const resetToDefault = () => { schedule.value=cloneDefaults(); actualStays.value=[]; recalculateAll(); showToast("已恢复默认规划"); };
+      const totalDays=computed(()=>schedule.value.reduce((sum,row)=>sum+row.days,0)); const bookedDays=computed(()=>actualStays.value.reduce((sum,stay)=>sum+stay.days,0)); const remainingDays=computed(()=>DAY_LIMIT-bookedDays.value); const status=computed(()=>{const days=bookedDays.value; if(days>DAY_LIMIT)return{label:"超额，需要缩减",color:"var(--red)",tint:"rgba(215,0,21,.1)"}; if(days>=175)return{label:"高利用，合规",color:"var(--green)",tint:"rgba(36,138,61,.1)"}; if(days>=150)return{label:"安全，余量充足",color:"var(--blue)",tint:"rgba(0,113,227,.1)"}; return{label:"宽松，可补热点",color:"var(--amber)",tint:"rgba(178,106,0,.12)"};}); recalculateAll(); return { DAY_LIMIT, schedule, actualStays, validationErrors, toast, totalDays, bookedDays, remainingDays, status, addPlanRow, deletePlanRow, addStayRow, deleteStayRow, resetToDefault, recalculateAll, candidateGroups, isCandidateBooked, toggleCandidateStay, planStatus, togglePlan };
+    }}).mount("#app");
+  </script>
+</body>
+</html>
